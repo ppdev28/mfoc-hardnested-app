@@ -45,6 +45,50 @@ function findBinary() {
   return null;
 }
 
+function bundledKeysPath() {
+  const candidates = app.isPackaged
+    ? [path.join(process.resourcesPath, 'keys', 'mct-std-keys.dic')]
+    : [path.join(__dirname, 'resources', 'keys', 'mct-std-keys.dic')];
+  for (const c of candidates) {
+    try { if (fs.existsSync(c)) return c; } catch (_) { /* ignore */ }
+  }
+  return null;
+}
+
+function userKeysPath() {
+  return path.join(app.getPath('userData'), 'known-keys.dic');
+}
+
+function parseKeys(text) {
+  const out = [];
+  const seen = new Set();
+  for (const raw of String(text).split(/\r?\n/)) {
+    const line = raw.trim();
+    if (!line || line.startsWith('#')) continue;
+    const m = line.match(/\b[0-9A-Fa-f]{12}\b/);
+    if (m) {
+      const k = m[0].toUpperCase();
+      if (!seen.has(k)) { seen.add(k); out.push(k); }
+    }
+  }
+  return out;
+}
+
+function readEffectiveKeys() {
+  // User-edited list wins; otherwise the bundled dictionary.
+  try {
+    const up = userKeysPath();
+    if (fs.existsSync(up)) {
+      return { source: 'user', text: fs.readFileSync(up, 'utf8') };
+    }
+  } catch (_) { /* ignore */ }
+  const bp = bundledKeysPath();
+  if (bp) {
+    try { return { source: 'bundled', text: fs.readFileSync(bp, 'utf8') }; } catch (_) { /* ignore */ }
+  }
+  return { source: 'none', text: '' };
+}
+
 function defaultDumpPath() {
   const dir = path.join(app.getPath('documents'), 'mfoc-dumps');
   try { fs.mkdirSync(dir, { recursive: true }); } catch (_) { /* ignore */ }
@@ -116,6 +160,49 @@ ipcMain.handle('get-status', () => {
   };
 });
 
+ipcMain.handle('get-known-keys', () => {
+  const eff = readEffectiveKeys();
+  const keys = parseKeys(eff.text);
+  return { text: eff.text, source: eff.source, count: keys.length };
+});
+
+ipcMain.handle('save-known-keys', (_e, text) => {
+  const keys = parseKeys(text);
+  try {
+    fs.mkdirSync(app.getPath('userData'), { recursive: true });
+    fs.writeFileSync(userKeysPath(), text, 'utf8');
+  } catch (err) {
+    return { error: err.message };
+  }
+  return { ok: true, count: keys.length };
+});
+
+ipcMain.handle('reset-known-keys', () => {
+  try { fs.rmSync(userKeysPath(), { force: true }); } catch (_) { /* ignore */ }
+  const bp = bundledKeysPath();
+  let text = '';
+  if (bp) { try { text = fs.readFileSync(bp, 'utf8'); } catch (_) {} }
+  return { text, source: 'bundled', count: parseKeys(text).length };
+});
+
+ipcMain.handle('import-keys-file', async () => {
+  const res = await dialog.showOpenDialog(mainWindow, {
+    title: 'Importar diccionario de claves',
+    properties: ['openFile'],
+    filters: [
+      { name: 'Diccionarios de claves', extensions: ['dic', 'keys', 'txt'] },
+      { name: 'Todos', extensions: ['*'] },
+    ],
+  });
+  if (res.canceled || !res.filePaths.length) return null;
+  try {
+    const text = fs.readFileSync(res.filePaths[0], 'utf8');
+    return { file: res.filePaths[0], text, count: parseKeys(text).length };
+  } catch (err) {
+    return { error: err.message };
+  }
+});
+
 ipcMain.handle('pick-keys-file', async () => {
   const res = await dialog.showOpenDialog(mainWindow, {
     title: 'Selecciona un archivo de claves',
@@ -184,6 +271,16 @@ ipcMain.handle('run-attack', (_e, opts) => {
     args.push('-k', opts.extraKey.trim().toLowerCase());
   }
   if (opts.keysFile) args.push('-f', opts.keysFile);
+
+  // Inline known-keys dictionary (MCT-style check): persist to a temp file.
+  if (Array.isArray(opts.knownKeys) && opts.knownKeys.length) {
+    try {
+      const tmp = path.join(app.getPath('userData'), 'known-keys-run.dic');
+      fs.mkdirSync(app.getPath('userData'), { recursive: true });
+      fs.writeFileSync(tmp, opts.knownKeys.join('\n') + '\n', 'utf8');
+      args.push('-f', tmp);
+    } catch (_) { /* ignore */ }
+  }
 
   const output = opts.output || defaultDumpPath();
   args.push('-O', output);

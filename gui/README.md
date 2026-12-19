@@ -15,6 +15,15 @@ la criptografía — ejecuta el mismo `mfoc-hardnested` que se compila desde est
   tarjeta a un `.mfd` (por defecto en `~/Documents/mfoc-dumps/`).
 - **🔑 Subir claves** — selecciona un diccionario de claves (`-f`); también puedes añadir
   una clave suelta de 12 hex (`-k`).
+- **🔍 Claves conocidas (estilo Mifare Classic Tool)** — sección con un diccionario de
+  claves estándar editable. El botón *Chequear claves conocidas* recorre la tarjeta
+  probando esas claves y recupera las Key A/B por sector. El diccionario se puede
+  editar, importar (`.dic`/`.keys`/`.txt`), guardar (persiste entre sesiones) o
+  restablecer al incluido. Diccionario base en
+  [`resources/keys/mct-std-keys.dic`](resources/keys/mct-std-keys.dic) — el
+  `extended-std.keys` de Mifare Classic Tool (≈2477 claves públicas). Tu lista
+  personal (p. ej. `my.keys`) puedes cargarla con *Importar* y queda guardada en
+  tu perfil de usuario, nunca en el repositorio.
 - **Barra de progreso** — se actualiza leyendo la salida del CLI (tipo de tarjeta,
   sectores crackeados, fase hardnested).
 - **Terminal integrada** — muestra el comando ejecutado y toda la salida en vivo,

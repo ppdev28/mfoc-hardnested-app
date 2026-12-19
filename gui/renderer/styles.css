@@ -127,6 +127,20 @@ main {
 }
 .mini:hover { background: var(--line); }
 
+.panel-desc { margin: 0 0 10px; color: var(--muted); font-size: 12.5px; line-height: 1.5; }
+.panel-desc code { background: var(--bg); padding: 1px 5px; border-radius: 4px; font-family: var(--mono); color: var(--cyan); }
+#dictText {
+  width: 100%; min-height: 150px; resize: vertical;
+  background: var(--bg); border: 1px solid var(--line); border-radius: 7px;
+  color: var(--green); padding: 10px 12px; font-family: var(--mono); font-size: 13px;
+  line-height: 1.55; user-select: text;
+}
+#dictText:focus { outline: none; border-color: var(--green); }
+.dict-actions { display: flex; align-items: center; gap: 10px; margin-top: 12px; flex-wrap: wrap; }
+.btn-check { background: linear-gradient(180deg, #316dca, #2457b8); color: #fff; padding: 11px 18px; font-size: 14px; }
+.btn-check:hover:not(:disabled) { filter: brightness(1.1); }
+.dict-source { margin-left: auto; color: var(--muted); font-size: 11px; font-family: var(--mono); }
+
 .checks { display: flex; gap: 20px; flex-wrap: wrap; }
 .chk { display: flex; align-items: center; gap: 7px; font-size: 13px; color: var(--fg); cursor: pointer; }
 .chk input { accent-color: var(--green); width: 15px; height: 15px; }

@@ -32,6 +32,11 @@
         "from": "resources/bin",
         "to": "bin",
         "filter": ["**/*"]
+      },
+      {
+        "from": "resources/keys",
+        "to": "keys",
+        "filter": ["**/*"]
       }
     ],
     "directories": {

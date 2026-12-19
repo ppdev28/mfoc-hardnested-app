@@ -4,6 +4,10 @@ const { contextBridge, ipcRenderer } = require('electron');
 
 contextBridge.exposeInMainWorld('mfoc', {
   getStatus: () => ipcRenderer.invoke('get-status'),
+  getKnownKeys: () => ipcRenderer.invoke('get-known-keys'),
+  saveKnownKeys: (text) => ipcRenderer.invoke('save-known-keys', text),
+  resetKnownKeys: () => ipcRenderer.invoke('reset-known-keys'),
+  importKeysFile: () => ipcRenderer.invoke('import-keys-file'),
   pickKeysFile: () => ipcRenderer.invoke('pick-keys-file'),
   pickOutputFile: (suggested) => ipcRenderer.invoke('pick-output-file', suggested),
   openPath: (target) => ipcRenderer.invoke('open-path', target),

@@ -9,6 +9,9 @@ const el = {
   keysFile: $('keysFile'), btnClearKeys: $('btnClearKeys'),
   outputFile: $('outputFile'), btnPickOutput: $('btnPickOutput'),
   skipDefault: $('skipDefault'), force: $('force'), lowMemory: $('lowMemory'),
+  dictText: $('dictText'), dictBadge: $('dictBadge'), dictSource: $('dictSource'),
+  btnKeyCheck: $('btnKeyCheck'), btnDictImport: $('btnDictImport'),
+  btnDictSave: $('btnDictSave'), btnDictReset: $('btnDictReset'),
   phaseText: $('phaseText'), progressMeta: $('progressMeta'), progressFill: $('progressFill'),
   keysPanel: $('keysPanel'), keysGrid: $('keysGrid'), keysBadge: $('keysBadge'),
   terminal: $('terminal'),
@@ -195,8 +198,92 @@ function setRunning(on) {
   el.btnRun.disabled = on;
   el.btnStop.disabled = !on;
   el.btnKeys.disabled = on;
+  el.btnKeyCheck.disabled = on;
   [el.extraKey, el.probes, el.tolerance, el.skipDefault, el.force, el.lowMemory,
-    el.btnPickOutput, el.btnClearKeys].forEach((n) => { n.disabled = on; });
+    el.btnPickOutput, el.btnClearKeys, el.dictText, el.btnDictImport,
+    el.btnDictSave, el.btnDictReset].forEach((n) => { n.disabled = on; });
+}
+
+// ---------------------------------------------------------------------------
+// Known-keys dictionary (MCT style)
+// ---------------------------------------------------------------------------
+function parseDictKeys(text) {
+  const out = [];
+  const seen = new Set();
+  for (const raw of text.split(/\r?\n/)) {
+    const line = raw.trim();
+    if (!line || line.startsWith('#')) continue;
+    const m = line.match(/\b[0-9a-fA-F]{12}\b/);
+    if (m) { const k = m[0].toUpperCase(); if (!seen.has(k)) { seen.add(k); out.push(k); } }
+  }
+  return out;
+}
+
+function updateDictBadge() {
+  el.dictBadge.textContent = parseDictKeys(el.dictText.value).length;
+}
+
+async function loadKnownKeys() {
+  const res = await window.mfoc.getKnownKeys();
+  el.dictText.value = res.text || '';
+  updateDictBadge();
+  el.dictSource.textContent = res.source === 'user' ? 'lista guardada' : 'diccionario incluido';
+}
+
+async function runKeyCheck() {
+  const keys = parseDictKeys(el.dictText.value);
+  if (!keys.length) { termLine('[error] El diccionario está vacío.', 'err'); return; }
+
+  resetState();
+  const opts = {
+    skipDefault: false,
+    force: false,
+    lowMemory: el.lowMemory.checked,
+    probes: null,
+    tolerance: null,
+    extraKey: '',
+    keysFile: null,
+    knownKeys: keys,
+    output: chosenOutput || defaultOutput || null,
+  };
+  const res = await window.mfoc.runAttack(opts);
+  if (res.error) { termLine('[error] ' + res.error, 'err'); return; }
+
+  term('$ ' + res.command + '\n', 'cmd');
+  termLine(`→ Chequeo de ${keys.length} claves conocidas (estilo Mifare Classic Tool)`, 'info');
+  termLine('→ Volcado: ' + res.output, 'sys');
+  el.phaseText.textContent = 'Chequeo de claves conocidas';
+  setProgress(0, true);
+  setRunning(true);
+  startTimer();
+}
+
+async function importDict() {
+  const res = await window.mfoc.importKeysFile();
+  if (!res) return;
+  if (res.error) { termLine('[error] ' + res.error, 'err'); return; }
+  // Merge imported keys with current ones (dedup).
+  const current = parseDictKeys(el.dictText.value);
+  const incoming = parseDictKeys(res.text);
+  const merged = Array.from(new Set([...current, ...incoming]));
+  el.dictText.value = merged.join('\n') + '\n';
+  updateDictBadge();
+  termLine(`[sistema] Importadas ${incoming.length} claves desde ${res.file} (total ${merged.length}).`, 'info');
+}
+
+async function saveDict() {
+  const res = await window.mfoc.saveKnownKeys(el.dictText.value);
+  if (res && res.error) { termLine('[error] ' + res.error, 'err'); return; }
+  el.dictSource.textContent = 'lista guardada';
+  termLine(`[sistema] Diccionario guardado (${res.count} claves).`, 'info');
+}
+
+async function resetDict() {
+  const res = await window.mfoc.resetKnownKeys();
+  el.dictText.value = res.text || '';
+  updateDictBadge();
+  el.dictSource.textContent = 'diccionario incluido';
+  termLine('[sistema] Diccionario restablecido al incluido en la app.', 'info');
 }
 
 function resetState() {
@@ -283,6 +370,12 @@ el.btnSaveLog.addEventListener('click', async () => {
   if (p) termLine('[sistema] Registro guardado en ' + p, 'info');
 });
 
+el.btnKeyCheck.addEventListener('click', runKeyCheck);
+el.btnDictImport.addEventListener('click', importDict);
+el.btnDictSave.addEventListener('click', saveDict);
+el.btnDictReset.addEventListener('click', resetDict);
+el.dictText.addEventListener('input', updateDictBadge);
+
 el.extraKey.addEventListener('input', () => {
   el.extraKey.value = el.extraKey.value.replace(/[^0-9a-fA-F]/g, '').toLowerCase();
 });
@@ -319,6 +412,7 @@ window.mfoc.onExit(({ code, signal, output }) => {
 // ---------------------------------------------------------------------------
 (async function init() {
   termLine('[sistema] MFOC Hardnested GUI iniciada.', 'sys');
+  await loadKnownKeys();
   const st = await window.mfoc.getStatus();
   defaultOutput = st.defaultOutput || '';
   el.outputFile.placeholder = defaultOutput ? '(automático) ' + defaultOutput : '(automático)';

@@ -80,6 +80,31 @@
       </div>
     </section>
 
+    <!-- Known-keys dictionary (MCT style) -->
+    <section class="panel" id="dictPanel">
+      <div class="panel-head" data-toggle="dict">
+        <h2>Claves conocidas <span class="badge" id="dictBadge">0</span></h2>
+        <span class="chev" id="chevDict">▾</span>
+      </div>
+      <div class="panel-body" id="dictBody">
+        <p class="panel-desc">
+          Diccionario de claves tipo <strong>Mifare Classic Tool</strong>. Recorre la
+          tarjeta probando estas claves y recupera las Key&nbsp;A/B de cada sector. Una
+          clave de 12&nbsp;hex por línea; las líneas con <code>#</code> son comentarios.
+        </p>
+        <textarea id="dictText" spellcheck="false" placeholder="FFFFFFFFFFFF&#10;A0A1A2A3A4A5&#10;..."></textarea>
+        <div class="dict-actions">
+          <button id="btnKeyCheck" class="btn btn-check">
+            <span class="ico">🔍</span><span>Chequear claves conocidas</span>
+          </button>
+          <button id="btnDictImport" class="mini">Importar…</button>
+          <button id="btnDictSave" class="mini">Guardar</button>
+          <button id="btnDictReset" class="mini">Restablecer</button>
+          <span class="dict-source" id="dictSource"></span>
+        </div>
+      </div>
+    </section>
+
     <!-- Progress -->
     <section class="progress-wrap">
       <div class="progress-info">
