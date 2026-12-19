@@ -1,0 +1,126 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8" />
+  <meta http-equiv="Content-Security-Policy"
+        content="default-src 'none'; style-src 'self' 'unsafe-inline'; script-src 'self'; img-src 'self' data:;" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>MFOC Hardnested GUI</title>
+  <link rel="stylesheet" href="styles.css" />
+</head>
+<body>
+  <header class="topbar">
+    <div class="brand">
+      <span class="logo">⛁</span>
+      <div>
+        <h1>MFOC&nbsp;Hardnested</h1>
+        <p class="sub">Recuperación de claves MIFARE&nbsp;Classic</p>
+      </div>
+    </div>
+    <div class="status" id="status">
+      <span class="dot" id="statusDot"></span>
+      <span id="statusText">Comprobando binario…</span>
+    </div>
+  </header>
+
+  <main>
+    <!-- Action buttons -->
+    <section class="actions">
+      <button id="btnRun" class="btn btn-run">
+        <span class="ico">▶</span><span>Ejecutar ataque</span>
+      </button>
+      <button id="btnStop" class="btn btn-stop" disabled>
+        <span class="ico">■</span><span>Detener</span>
+      </button>
+      <button id="btnKeys" class="btn btn-keys">
+        <span class="ico">🔑</span><span>Subir claves</span>
+      </button>
+    </section>
+
+    <!-- Options -->
+    <section class="panel">
+      <div class="panel-head" data-toggle="opts">
+        <h2>Opciones del ataque</h2>
+        <span class="chev" id="chevOpts">▾</span>
+      </div>
+      <div class="panel-body" id="optsBody">
+        <div class="grid">
+          <label class="field">
+            <span>Clave adicional (12 hex)</span>
+            <input id="extraKey" type="text" maxlength="12" placeholder="a0a1a2a3a4a5" spellcheck="false" />
+          </label>
+          <label class="field">
+            <span>Sondeos por sector (-P)</span>
+            <input id="probes" type="number" min="1" placeholder="20" />
+          </label>
+          <label class="field">
+            <span>Tolerancia de nonce (-T)</span>
+            <input id="tolerance" type="number" min="0" placeholder="20" />
+          </label>
+          <label class="field file-field">
+            <span>Archivo de claves (-f)</span>
+            <div class="file-row">
+              <input id="keysFile" type="text" readonly placeholder="(ninguno)" />
+              <button id="btnClearKeys" class="mini" title="Quitar">✕</button>
+            </div>
+          </label>
+          <label class="field file-field">
+            <span>Volcado de salida (-O)</span>
+            <div class="file-row">
+              <input id="outputFile" type="text" readonly placeholder="(automático)" />
+              <button id="btnPickOutput" class="mini" title="Elegir…">…</button>
+            </div>
+          </label>
+        </div>
+        <div class="checks">
+          <label class="chk"><input type="checkbox" id="skipDefault" /><span>Omitir claves por defecto (-C)</span></label>
+          <label class="chk"><input type="checkbox" id="force" /><span>Forzar hardnested (-F)</span></label>
+          <label class="chk"><input type="checkbox" id="lowMemory" /><span>Reducir memoria (-Z)</span></label>
+        </div>
+      </div>
+    </section>
+
+    <!-- Progress -->
+    <section class="progress-wrap">
+      <div class="progress-info">
+        <span id="phaseText">En espera</span>
+        <span id="progressMeta"></span>
+      </div>
+      <div class="progress-bar"><div class="progress-fill" id="progressFill"></div></div>
+    </section>
+
+    <!-- Recovered keys -->
+    <section class="panel" id="keysPanel" hidden>
+      <div class="panel-head" data-toggle="keys">
+        <h2>Claves recuperadas <span class="badge" id="keysBadge">0</span></h2>
+        <span class="chev" id="chevKeys">▾</span>
+      </div>
+      <div class="panel-body" id="keysBody">
+        <div class="keys-grid" id="keysGrid"></div>
+      </div>
+    </section>
+
+    <!-- Terminal -->
+    <section class="terminal-wrap">
+      <div class="terminal-head">
+        <span class="tdot r"></span><span class="tdot y"></span><span class="tdot g"></span>
+        <span class="tterm-title">terminal</span>
+        <div class="term-actions">
+          <button id="btnCopy" class="mini">Copiar</button>
+          <button id="btnSaveLog" class="mini">Guardar</button>
+          <button id="btnClear" class="mini">Limpiar</button>
+        </div>
+      </div>
+      <div class="terminal" id="terminal"></div>
+    </section>
+  </main>
+
+  <footer class="footbar">
+    <span id="elapsed">00:00</span>
+    <span class="spacer"></span>
+    <span id="hint">Conecta un lector NFC y coloca una tarjeta MIFARE Classic antes de ejecutar.</span>
+  </footer>
+
+  <script src="renderer.js"></script>
+</body>
+</html>

@@ -1,0 +1,73 @@
+name: Build GUI packages
+
+on:
+  push:
+    branches: [master]
+    tags: ['v*']
+  pull_request:
+  workflow_dispatch:
+
+jobs:
+  linux-deb:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Install build deps
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y build-essential autoconf automake pkg-config \
+            libnfc-dev liblzma-dev
+
+      - name: Build CLI
+        run: |
+          autoreconf -vis
+          ./configure
+          make -j$(nproc)
+          ./src/mfoc-hardnested -h
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '20'
+
+      - name: Package .deb
+        working-directory: gui
+        run: |
+          npm install
+          npm run dist:linux
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: mfoc-hardnested-gui-linux-deb
+          path: gui/dist/*.deb
+
+  macos-arm-dmg:
+    runs-on: macos-14   # Apple Silicon (arm64) runner
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Install build deps
+        run: brew install libnfc xz autoconf automake pkg-config
+
+      - name: Build CLI (arm64)
+        run: |
+          autoreconf -vis
+          ./configure
+          make -j$(sysctl -n hw.ncpu)
+          file ./src/mfoc-hardnested
+          ./src/mfoc-hardnested -h
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '20'
+
+      - name: Package .dmg (arm64)
+        working-directory: gui
+        run: |
+          npm install
+          npm run dist:mac
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: mfoc-hardnested-gui-macos-arm64-dmg
+          path: gui/dist/*.dmg

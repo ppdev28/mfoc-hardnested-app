@@ -1,0 +1,4 @@
+node_modules/
+dist/
+resources/bin/mfoc-hardnested
+resources/bin/mfoc-hardnested.exe

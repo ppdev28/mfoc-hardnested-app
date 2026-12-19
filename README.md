@@ -34,6 +34,21 @@ autoreconf -vis
 make && sudo make install
 ```
 
+# Desktop GUI #
+A cross-platform desktop front-end (Debian/Ubuntu `.deb` and macOS ARM `.dmg`) lives in
+[`gui/`](gui/README.md). It provides two main buttons — **Ejecutar ataque** and
+**Subir claves** — a live progress bar, an embedded terminal with the running command and
+its output, plus an options panel and a grid of recovered A/B keys per sector.
+
+```bash
+cd gui
+./build-app.sh          # compiles the CLI + packages for the current OS
+sudo apt install ./dist/mfoc-hardnested-gui_*.deb
+```
+
+See [`gui/README.md`](gui/README.md) for details. Both installers can be produced
+automatically via [`.github/workflows/gui.yml`](.github/workflows/gui.yml).
+
 # Usage #
 Needs libusb0.dll and nfc.dll in the path, better on the same directory.
 Needs to install libusbK v3.0.7.0, using Zadig https://zadig.akeo.ie/, go to Option, List All Devices, select your reader, select libusbK(v3.0.7.0) and click on replace driver.

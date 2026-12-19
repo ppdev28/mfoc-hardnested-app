@@ -1,0 +1,23 @@
+'use strict';
+
+const { contextBridge, ipcRenderer } = require('electron');
+
+contextBridge.exposeInMainWorld('mfoc', {
+  getStatus: () => ipcRenderer.invoke('get-status'),
+  pickKeysFile: () => ipcRenderer.invoke('pick-keys-file'),
+  pickOutputFile: (suggested) => ipcRenderer.invoke('pick-output-file', suggested),
+  openPath: (target) => ipcRenderer.invoke('open-path', target),
+  saveLog: (text) => ipcRenderer.invoke('save-log', text),
+  runAttack: (opts) => ipcRenderer.invoke('run-attack', opts),
+  stopAttack: () => ipcRenderer.invoke('stop-attack'),
+  onOutput: (cb) => {
+    const h = (_e, payload) => cb(payload);
+    ipcRenderer.on('cli-output', h);
+    return () => ipcRenderer.removeListener('cli-output', h);
+  },
+  onExit: (cb) => {
+    const h = (_e, payload) => cb(payload);
+    ipcRenderer.on('cli-exit', h);
+    return () => ipcRenderer.removeListener('cli-exit', h);
+  },
+});
