@@ -5,7 +5,7 @@ const $ = (id) => document.getElementById(id);
 const el = {
   statusDot: $('statusDot'), statusText: $('statusText'),
   btnRun: $('btnRun'), btnStop: $('btnStop'), btnKeys: $('btnKeys'),
-  extraKey: $('extraKey'), probes: $('probes'), tolerance: $('tolerance'),
+  extraKey: $('extraKey'), probes: $('probes'), tolerance: $('tolerance'), device: $('device'),
   keysFile: $('keysFile'), btnClearKeys: $('btnClearKeys'),
   outputFile: $('outputFile'), btnPickOutput: $('btnPickOutput'),
   skipDefault: $('skipDefault'), force: $('force'), lowMemory: $('lowMemory'),
@@ -199,7 +199,7 @@ function setRunning(on) {
   el.btnStop.disabled = !on;
   el.btnKeys.disabled = on;
   el.btnKeyCheck.disabled = on;
-  [el.extraKey, el.probes, el.tolerance, el.skipDefault, el.force, el.lowMemory,
+  [el.extraKey, el.probes, el.tolerance, el.device, el.skipDefault, el.force, el.lowMemory,
     el.btnPickOutput, el.btnClearKeys, el.dictText, el.btnDictImport,
     el.btnDictSave, el.btnDictReset].forEach((n) => { n.disabled = on; });
 }
@@ -244,6 +244,7 @@ async function runKeyCheck() {
     extraKey: '',
     keysFile: null,
     knownKeys: keys,
+    device: el.device.value,
     output: chosenOutput || defaultOutput || null,
   };
   const res = await window.mfoc.runAttack(opts);
@@ -306,6 +307,7 @@ async function runAttack() {
     tolerance: el.tolerance.value !== '' ? parseInt(el.tolerance.value, 10) : null,
     extraKey: el.extraKey.value,
     keysFile: keysFilePath || null,
+    device: el.device.value,
     output: chosenOutput || defaultOutput || null,
   };
 

@@ -285,14 +285,21 @@ ipcMain.handle('run-attack', (_e, opts) => {
   const output = opts.output || defaultDumpPath();
   args.push('-O', output);
 
-  const cmdline = [bin, ...args]
-    .map((a) => (/\s/.test(a) ? `"${a}"` : a))
-    .join(' ');
+  const quoted = [bin, ...args].map((a) => (/\s/.test(a) ? `"${a}"` : a)).join(' ');
+  const cmdline = (opts.device && String(opts.device).trim())
+    ? `LIBNFC_DEFAULT_DEVICE="${String(opts.device).trim()}" ${quoted}`
+    : quoted;
+
+  const childEnv = { ...process.env, LANG: 'C' };
+  // Target a specific libnfc device (e.g. a remote PN532 bridged over serial).
+  if (opts.device && String(opts.device).trim()) {
+    childEnv.LIBNFC_DEFAULT_DEVICE = String(opts.device).trim();
+  }
 
   try {
     child = spawn(bin, args, {
       cwd: os.homedir(),
-      env: { ...process.env, LANG: 'C' },
+      env: childEnv,
     });
   } catch (err) {
     child = null;
