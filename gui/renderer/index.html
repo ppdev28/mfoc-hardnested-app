@@ -9,9 +9,15 @@
   <link rel="stylesheet" href="styles.css" />
 </head>
 <body>
+  <!-- ===== Top bar ===== -->
   <header class="topbar">
     <div class="brand">
-      <span class="logo">⛁</span>
+      <span class="logo" aria-hidden="true">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+          <rect x="3" y="4" width="18" height="6" rx="1.5"/><rect x="3" y="14" width="18" height="6" rx="1.5"/>
+          <path d="M7 7h.01M7 17h.01"/>
+        </svg>
+      </span>
       <div>
         <h1>MFOC&nbsp;Hardnested</h1>
         <p class="sub">Recuperación de claves MIFARE&nbsp;Classic</p>
@@ -23,148 +29,185 @@
     </div>
   </header>
 
-  <main>
-    <!-- Action buttons -->
-    <section class="actions">
-      <button id="btnRun" class="btn btn-run">
-        <span class="ico">▶</span><span>Ejecutar ataque</span>
+  <!-- ===== Persistent action + progress toolbar ===== -->
+  <div class="toolbar">
+    <div class="toolbar-actions">
+      <button id="btnRun" class="btn btn-primary">
+        <svg class="ico" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M8 5v14l11-7z"/></svg>
+        <span>Ejecutar ataque</span>
       </button>
-      <button id="btnStop" class="btn btn-stop" disabled>
-        <span class="ico">■</span><span>Detener</span>
+      <button id="btnStop" class="btn btn-danger" disabled>
+        <svg class="ico" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><rect x="6" y="6" width="12" height="12" rx="1.5"/></svg>
+        <span>Detener</span>
       </button>
-      <button id="btnKeys" class="btn btn-keys">
-        <span class="ico">🔑</span><span>Subir claves</span>
+      <button id="btnKeys" class="btn btn-ghost">
+        <svg class="ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3v12"/><path d="m8 7 4-4 4 4"/><path d="M4 21h16"/></svg>
+        <span>Subir claves</span>
       </button>
-    </section>
-
-    <!-- Options -->
-    <section class="panel">
-      <div class="panel-head" data-toggle="opts">
-        <h2>Opciones del ataque</h2>
-        <span class="chev" id="chevOpts">▾</span>
-      </div>
-      <div class="panel-body" id="optsBody">
-        <div class="grid">
-          <label class="field">
-            <span>Clave adicional (12 hex)</span>
-            <input id="extraKey" type="text" maxlength="12" placeholder="a0a1a2a3a4a5" spellcheck="false" />
-          </label>
-          <label class="field">
-            <span>Sondeos por sector (-P)</span>
-            <input id="probes" type="number" min="1" placeholder="20" />
-          </label>
-          <label class="field">
-            <span>Tolerancia de nonce (-T)</span>
-            <input id="tolerance" type="number" min="0" placeholder="20" />
-          </label>
-          <label class="field file-field">
-            <span>Archivo de claves (-f)</span>
-            <div class="file-row">
-              <input id="keysFile" type="text" readonly placeholder="(ninguno)" />
-              <button id="btnClearKeys" class="mini" title="Quitar">✕</button>
-            </div>
-          </label>
-          <label class="field">
-            <span>Dispositivo NFC (libnfc)</span>
-            <input id="device" type="text" placeholder="(auto) · pn532_uart:/dev/ttyUSB0" spellcheck="false" />
-          </label>
-          <label class="field file-field">
-            <span>Volcado de salida (-O)</span>
-            <div class="file-row">
-              <input id="outputFile" type="text" readonly placeholder="(automático)" />
-              <button id="btnPickOutput" class="mini" title="Elegir…">…</button>
-            </div>
-          </label>
-        </div>
-        <div class="checks">
-          <label class="chk"><input type="checkbox" id="skipDefault" /><span>Omitir claves por defecto (-C)</span></label>
-          <label class="chk"><input type="checkbox" id="force" /><span>Forzar hardnested (-F)</span></label>
-          <label class="chk"><input type="checkbox" id="lowMemory" /><span>Reducir memoria (-Z)</span></label>
-        </div>
-      </div>
-    </section>
-
-    <!-- Tabs: Claves conocidas / Mapa de la tarjeta -->
-    <section class="panel tabs-panel">
-      <div class="tabbar" role="tablist">
-        <button class="tab active" id="tabBtnKeys" data-tab="claves" role="tab" aria-selected="true">
-          <span class="ico">🔑</span> Claves conocidas <span class="badge" id="dictBadge">0</span>
-        </button>
-        <button class="tab" id="tabBtnMap" data-tab="mapa" role="tab" aria-selected="false">
-          <span class="ico">🗺️</span> Mapa de la tarjeta
-        </button>
-      </div>
-
-      <!-- Tab: Claves conocidas -->
-      <div class="tab-content active" id="tab-claves" role="tabpanel">
-        <p class="panel-desc">
-          Diccionario de claves tipo <strong>Mifare Classic Tool</strong>. Recorre la
-          tarjeta probando estas claves y recupera las Key&nbsp;A/B de cada sector. Una
-          clave de 12&nbsp;hex por línea; las líneas con <code>#</code> son comentarios.
-        </p>
-        <textarea id="dictText" spellcheck="false" placeholder="FFFFFFFFFFFF&#10;A0A1A2A3A4A5&#10;..."></textarea>
-        <div class="dict-actions">
-          <button id="btnKeyCheck" class="btn btn-check">
-            <span class="ico">🔍</span><span>Chequear claves conocidas</span>
-          </button>
-          <button id="btnDictImport" class="mini">Importar…</button>
-          <button id="btnDictSave" class="mini">Guardar</button>
-          <button id="btnDictReset" class="mini">Restablecer</button>
-          <span class="dict-source" id="dictSource"></span>
-        </div>
-
-        <div class="keys-grid-wrap" id="keysPanel" hidden>
-          <h3 class="subhead">Claves recuperadas <span class="badge" id="keysBadge">0</span></h3>
-          <div class="keys-grid" id="keysGrid"></div>
-        </div>
-      </div>
-
-      <!-- Tab: Mapa de la tarjeta -->
-      <div class="tab-content" id="tab-mapa" role="tabpanel" hidden>
-        <div class="map-toolbar">
-          <button id="btnReadTag" class="btn btn-check">
-            <span class="ico">🗺️</span><span>Leer tarjeta</span>
-          </button>
-          <span class="map-hint">Lee la tarjeta con las claves conocidas/recuperadas y mapea sus bloques (estilo <strong>Read Tag</strong> de MCT).</span>
-        </div>
-        <div class="map-legend">
-          <span class="lg lg-uid">UID / fabricante</span>
-          <span class="lg lg-vblock">Value Block</span>
-          <span class="lg lg-keya">Key A</span>
-          <span class="lg lg-ac">Access Bits</span>
-          <span class="lg lg-keyb">Key B</span>
-          <span class="lg lg-unread">Sin leer</span>
-        </div>
-        <div class="map" id="cardMap">
-          <p class="map-empty">Pulsa «Leer tarjeta» para mapear los sectores de la tarjeta.</p>
-        </div>
-      </div>
-    </section>
-
-    <!-- Progress -->
-    <section class="progress-wrap">
+    </div>
+    <div class="toolbar-progress">
       <div class="progress-info">
         <span id="phaseText">En espera</span>
         <span id="progressMeta"></span>
       </div>
       <div class="progress-bar"><div class="progress-fill" id="progressFill"></div></div>
-    </section>
+    </div>
+  </div>
 
-    <!-- Terminal -->
-    <section class="terminal-wrap">
-      <div class="terminal-head">
-        <span class="tdot r"></span><span class="tdot y"></span><span class="tdot g"></span>
-        <span class="tterm-title">terminal</span>
-        <div class="term-actions">
-          <button id="btnCopy" class="mini">Copiar</button>
-          <button id="btnSaveLog" class="mini">Guardar</button>
-          <button id="btnClear" class="mini">Limpiar</button>
+  <!-- ===== Full-width tab bar ===== -->
+  <nav class="tabbar" role="tablist">
+    <button class="tab" id="tabBtnOpts" data-tab="opciones" role="tab" aria-selected="false">
+      <svg class="ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><line x1="4" y1="7" x2="20" y2="7"/><circle cx="9" cy="7" r="2.3"/><line x1="4" y1="17" x2="20" y2="17"/><circle cx="15" cy="17" r="2.3"/></svg>
+      <span>Opciones del ataque</span>
+    </button>
+    <button class="tab active" id="tabBtnKeys" data-tab="claves" role="tab" aria-selected="true">
+      <svg class="ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="7.5" cy="15.5" r="4"/><path d="m10.4 12.6 8.1-8.1"/><path d="m16 5 3 3"/><path d="m14 7 3 3"/></svg>
+      <span>Claves conocidas</span>
+      <span class="badge" id="dictBadge">0</span>
+    </button>
+    <button class="tab" id="tabBtnMap" data-tab="mapa" role="tab" aria-selected="false">
+      <svg class="ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="3" width="18" height="18" rx="2"/><path d="M9 3v18M15 3v18M3 9h18M3 15h18"/></svg>
+      <span>Mapa de la tarjeta</span>
+    </button>
+    <button class="tab" id="tabBtnTerm" data-tab="terminal" role="tab" aria-selected="false">
+      <svg class="ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="4" width="18" height="16" rx="2"/><path d="m7 9 3 3-3 3"/><line x1="13" y1="15" x2="17" y2="15"/></svg>
+      <span>Terminal</span>
+      <span class="badge dot-badge" id="termActivity" hidden></span>
+    </button>
+  </nav>
+
+  <!-- ===== Workspace (tabs fill the whole app) ===== -->
+  <main class="workspace">
+
+    <!-- Tab: Opciones del ataque -->
+    <section class="tab-content" id="tab-opciones" role="tabpanel" hidden>
+      <div class="card">
+        <div class="card-head"><h2>Opciones del ataque</h2></div>
+        <div class="card-body">
+          <div class="grid">
+            <label class="field">
+              <span>Clave adicional (12 hex)</span>
+              <input id="extraKey" type="text" maxlength="12" placeholder="a0a1a2a3a4a5" spellcheck="false" />
+            </label>
+            <label class="field">
+              <span>Sondeos por sector (-P)</span>
+              <input id="probes" type="number" min="1" placeholder="20" />
+            </label>
+            <label class="field">
+              <span>Tolerancia de nonce (-T)</span>
+              <input id="tolerance" type="number" min="0" placeholder="20" />
+            </label>
+            <label class="field file-field">
+              <span>Archivo de claves (-f)</span>
+              <div class="file-row">
+                <input id="keysFile" type="text" readonly placeholder="(ninguno)" />
+                <button id="btnClearKeys" class="mini" title="Quitar">✕</button>
+              </div>
+            </label>
+            <label class="field">
+              <span>Dispositivo NFC (libnfc)</span>
+              <input id="device" type="text" placeholder="(auto) · pn532_uart:/dev/ttyUSB0" spellcheck="false" />
+            </label>
+            <label class="field file-field">
+              <span>Volcado de salida (-O)</span>
+              <div class="file-row">
+                <input id="outputFile" type="text" readonly placeholder="(automático)" />
+                <button id="btnPickOutput" class="mini" title="Elegir…">…</button>
+              </div>
+            </label>
+          </div>
+          <div class="checks">
+            <label class="chk"><input type="checkbox" id="skipDefault" /><span>Omitir claves por defecto (-C)</span></label>
+            <label class="chk"><input type="checkbox" id="force" /><span>Forzar hardnested (-F)</span></label>
+            <label class="chk"><input type="checkbox" id="lowMemory" /><span>Reducir memoria (-Z)</span></label>
+          </div>
         </div>
       </div>
-      <div class="terminal" id="terminal"></div>
     </section>
+
+    <!-- Tab: Claves conocidas -->
+    <section class="tab-content active" id="tab-claves" role="tabpanel">
+      <div class="card">
+        <div class="card-head">
+          <h2>Diccionario de claves</h2>
+          <button id="btnKeyCheck" class="btn btn-accent">
+            <svg class="ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="11" cy="11" r="7"/><line x1="21" y1="21" x2="16.65" y2="16.65"/></svg>
+            <span>Chequear claves conocidas</span>
+          </button>
+        </div>
+        <div class="card-body">
+          <p class="card-desc">
+            Diccionario de claves tipo <strong>Mifare Classic Tool</strong>. Recorre la
+            tarjeta probando estas claves y recupera las Key&nbsp;A/B de cada sector. Una
+            clave de 12&nbsp;hex por línea; las líneas con <code>#</code> son comentarios.
+          </p>
+          <textarea id="dictText" spellcheck="false" placeholder="FFFFFFFFFFFF&#10;A0A1A2A3A4A5&#10;..."></textarea>
+          <div class="dict-actions">
+            <button id="btnDictImport" class="mini">Importar…</button>
+            <button id="btnDictSave" class="mini">Guardar</button>
+            <button id="btnDictReset" class="mini">Restablecer</button>
+            <span class="dict-source" id="dictSource"></span>
+          </div>
+        </div>
+      </div>
+
+      <div class="card" id="keysPanel" hidden>
+        <div class="card-head"><h2>Claves recuperadas <span class="badge" id="keysBadge">0</span></h2></div>
+        <div class="card-body">
+          <div class="keys-grid" id="keysGrid"></div>
+        </div>
+      </div>
+    </section>
+
+    <!-- Tab: Mapa de la tarjeta -->
+    <section class="tab-content" id="tab-mapa" role="tabpanel" hidden>
+      <div class="card">
+        <div class="card-head">
+          <h2>Mapa de la tarjeta</h2>
+          <button id="btnReadTag" class="btn btn-accent">
+            <svg class="ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="3" width="18" height="18" rx="2"/><path d="M9 3v18M3 9h6"/></svg>
+            <span>Leer tarjeta</span>
+          </button>
+        </div>
+        <div class="card-body">
+          <p class="card-desc">
+            Lee la tarjeta con las claves conocidas/recuperadas y mapea sus bloques
+            (estilo <strong>Read&nbsp;Tag</strong> de MCT).
+          </p>
+          <div class="map-legend">
+            <span class="lg lg-uid">UID / fabricante</span>
+            <span class="lg lg-vblock">Value Block</span>
+            <span class="lg lg-keya">Key A</span>
+            <span class="lg lg-ac">Access Bits</span>
+            <span class="lg lg-keyb">Key B</span>
+            <span class="lg lg-unread">Sin leer</span>
+          </div>
+          <div class="map" id="cardMap">
+            <p class="map-empty">Pulsa «Leer tarjeta» para mapear los sectores de la tarjeta.</p>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- Tab: Terminal -->
+    <section class="tab-content tab-terminal" id="tab-terminal" role="tabpanel" hidden>
+      <div class="terminal-wrap">
+        <div class="terminal-head">
+          <span class="tdot r"></span><span class="tdot y"></span><span class="tdot g"></span>
+          <span class="tterm-title">salida del proceso</span>
+          <div class="term-actions">
+            <button id="btnCopy" class="mini">Copiar</button>
+            <button id="btnSaveLog" class="mini">Guardar</button>
+            <button id="btnClear" class="mini">Limpiar</button>
+          </div>
+        </div>
+        <div class="terminal" id="terminal"></div>
+      </div>
+    </section>
+
   </main>
 
+  <!-- ===== Footer ===== -->
   <footer class="footbar">
     <span id="elapsed">00:00</span>
     <span class="spacer"></span>

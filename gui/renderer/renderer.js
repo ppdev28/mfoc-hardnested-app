@@ -52,6 +52,7 @@ function term(text, cls) {
   span.textContent = text;
   el.terminal.appendChild(span);
   if (atBottom) el.terminal.scrollTop = el.terminal.scrollHeight;
+  if (window.__termActivity) window.__termActivity();
 }
 
 function termLine(line, forcedCls) {
@@ -259,6 +260,7 @@ async function runKeyCheck() {
   setProgress(0, true);
   setRunning(true);
   startTimer();
+  if (window.__activate) window.__activate('terminal');
 }
 
 async function importDict() {
@@ -322,6 +324,7 @@ async function runAttack() {
   setProgress(0, true);
   setRunning(true);
   startTimer();
+  if (window.__activate) window.__activate('terminal');
 }
 
 async function stopAttack() {
@@ -351,13 +354,6 @@ async function pickOutput() {
   chosenOutput = res;
   el.outputFile.value = res;
 }
-
-// ---------------------------------------------------------------------------
-// Panels collapse
-// ---------------------------------------------------------------------------
-document.querySelectorAll('.panel-head').forEach((h) => {
-  h.addEventListener('click', () => h.parentElement.classList.toggle('collapsed'));
-});
 
 // ---------------------------------------------------------------------------
 // Wire up
@@ -437,24 +433,30 @@ window.mfoc.onExit(({ code, signal, output }) => {
 // ===========================================================================
 (function setupTabsAndMap() {
   const tabs = Array.from(document.querySelectorAll('.tab'));
-  const panels = {
-    claves: document.getElementById('tab-claves'),
-    mapa: document.getElementById('tab-mapa'),
-  };
+  const termActivity = document.getElementById('termActivity');
+  let activeTab = 'claves';
   function activate(name) {
+    activeTab = name;
     tabs.forEach((t) => {
       const on = t.dataset.tab === name;
       t.classList.toggle('active', on);
       t.setAttribute('aria-selected', on ? 'true' : 'false');
     });
-    for (const k in panels) {
-      if (!panels[k]) continue;
-      const on = k === name;
-      panels[k].classList.toggle('active', on);
-      panels[k].hidden = !on;
-    }
+    tabs.forEach((t) => {
+      const panel = document.getElementById('tab-' + t.dataset.tab);
+      if (!panel) return;
+      const on = t.dataset.tab === name;
+      panel.classList.toggle('active', on);
+      panel.hidden = !on;
+    });
+    if (name === 'terminal' && termActivity) termActivity.hidden = true;
   }
   tabs.forEach((t) => t.addEventListener('click', () => activate(t.dataset.tab)));
+  // Flag new terminal output while another tab is in front.
+  window.__activate = activate;
+  window.__termActivity = () => {
+    if (activeTab !== 'terminal' && termActivity) termActivity.hidden = false;
+  };
 
   const cardMap = document.getElementById('cardMap');
   const btnReadTag = document.getElementById('btnReadTag');
