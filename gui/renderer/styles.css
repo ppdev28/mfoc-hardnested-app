@@ -219,3 +219,68 @@ main {
 ::-webkit-scrollbar { width: 10px; height: 10px; }
 ::-webkit-scrollbar-thumb { background: var(--line); border-radius: 6px; }
 ::-webkit-scrollbar-track { background: transparent; }
+
+/* ===========================================================================
+   Tabs
+   =========================================================================== */
+.tabs-panel { padding: 0; }
+.tabbar {
+  display: flex; gap: 2px; background: var(--bg2);
+  border-bottom: 1px solid var(--line); padding: 6px 6px 0;
+}
+.tab {
+  appearance: none; border: 1px solid transparent; border-bottom: none;
+  background: transparent; color: var(--muted); cursor: pointer;
+  padding: 9px 16px; font-family: var(--sans); font-size: 13px; font-weight: 600;
+  border-radius: 8px 8px 0 0; display: flex; align-items: center; gap: 7px;
+  text-transform: uppercase; letter-spacing: .5px;
+}
+.tab:hover { color: var(--fg); background: var(--bg3); }
+.tab.active {
+  color: var(--fg); background: var(--bg); border-color: var(--line);
+  position: relative; top: 1px;
+}
+.tab .ico { font-size: 14px; }
+.tab-content { padding: 16px; }
+.tab-content[hidden] { display: none; }
+.subhead { margin: 18px 0 8px; font-size: 12px; color: var(--muted);
+  text-transform: uppercase; letter-spacing: .6px; }
+
+/* ===========================================================================
+   Card map (MCT-style Read Tag)
+   =========================================================================== */
+.map-toolbar { display: flex; align-items: center; gap: 14px; flex-wrap: wrap; margin-bottom: 12px; }
+.map-hint { color: var(--muted); font-size: 12.5px; line-height: 1.4; }
+.map-hint strong { color: var(--fg); }
+
+.map-legend { display: flex; flex-wrap: wrap; gap: 8px 14px; margin-bottom: 14px; font-size: 11px; }
+.lg { display: inline-flex; align-items: center; gap: 6px; color: var(--muted);
+  text-transform: uppercase; letter-spacing: .4px; }
+.lg::before { content: ""; width: 11px; height: 11px; border-radius: 3px; display: inline-block; }
+.lg-uid::before    { background: #c586f0; }
+.lg-vblock::before { background: var(--cyan); }
+.lg-keya::before   { background: var(--green); }
+.lg-ac::before     { background: var(--amber); }
+.lg-keyb::before   { background: var(--red); }
+.lg-unread::before { background: var(--line); }
+
+.map { display: grid; grid-template-columns: repeat(auto-fill, minmax(330px, 1fr)); gap: 10px; }
+.map-empty { color: var(--muted); font-size: 13px; padding: 20px; text-align: center; grid-column: 1 / -1; }
+.map-empty.err { color: var(--red); }
+
+.map-sector { background: var(--bg); border: 1px solid var(--line); border-radius: 8px; overflow: hidden; }
+.map-sector.unread { opacity: .5; }
+.map-sector-head {
+  background: var(--bg3); color: var(--muted); font-size: 11px; font-weight: 600;
+  padding: 5px 10px; text-transform: uppercase; letter-spacing: .5px;
+  border-bottom: 1px solid var(--line);
+}
+.map-blocks { padding: 6px 8px; display: flex; flex-direction: column; gap: 2px; }
+.map-row { font-family: var(--mono); font-size: 12px; letter-spacing: .5px; white-space: nowrap; overflow-x: auto; }
+.map-row .hx { color: var(--fg); }
+.map-row.trailer .hx { }
+.hx.uid    { color: #c586f0; }
+.hx.vblock { color: var(--cyan); }
+.hx.keya   { color: var(--green); }
+.hx.ac     { color: var(--amber); }
+.hx.keyb   { color: var(--red); }

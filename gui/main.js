@@ -339,3 +339,158 @@ ipcMain.handle('stop-attack', () => {
   } catch (_) { /* ignore */ }
   return { ok: true };
 });
+
+// ---------------------------------------------------------------------------
+// Card map (MCT-style "Read Tag")
+// ---------------------------------------------------------------------------
+function findTool(name) {
+  const candidates = ['/usr/bin/' + name, '/usr/local/bin/' + name, '/bin/' + name];
+  for (const c of candidates) { try { if (fs.existsSync(c)) return c; } catch (_) {} }
+  const which = spawnSync(process.platform === 'win32' ? 'where' : 'which', [name], { encoding: 'utf8' });
+  if (which.status === 0) { const r = which.stdout.split(/\r?\n/)[0].trim(); if (r) return r; }
+  return null;
+}
+
+// Number of sectors -> trailer global block index per sector, and total bytes.
+function cardLayout(sectors) {
+  // 1K = 16 sectors (4 blocks each); 4K = 40 sectors (first 32 x4, last 8 x16).
+  const is4k = sectors > 16;
+  const totalSectors = is4k ? 40 : 16;
+  const trailers = []; // { sector, trailerBlock }
+  let block = 0;
+  for (let s = 0; s < totalSectors; s++) {
+    const n = s < 32 ? 4 : 16;
+    trailers.push({ sector: s, trailerBlock: block + n - 1, blocks: n, firstBlock: block });
+    block += n;
+  }
+  return { totalSectors, totalBytes: block * 16, trailers };
+}
+
+// Build a keys .mfd whose trailers hold the keys to try (recovered or default FF).
+function buildKeyfile(sectors, recovered) {
+  const { totalBytes, trailers } = cardLayout(sectors);
+  const buf = Buffer.alloc(totalBytes, 0x00);
+  const FF = Buffer.from('ffffffffffff', 'hex');
+  const AC = Buffer.from('ff078069', 'hex'); // standard transport access bits
+  for (const t of trailers) {
+    const off = t.trailerBlock * 16;
+    const rec = (recovered && recovered[t.sector]) || {};
+    const keyA = rec.A ? Buffer.from(rec.A, 'hex') : FF;
+    const keyB = rec.B ? Buffer.from(rec.B, 'hex') : FF;
+    keyA.copy(buf, off, 0, 6);
+    AC.copy(buf, off + 6, 0, 4);
+    keyB.copy(buf, off + 10, 0, 6);
+  }
+  return buf;
+}
+
+function detectSectors(device) {
+  // Ask nfc-list; fall back to 16 (1K).
+  const tool = findTool('nfc-list');
+  if (!tool) return 16;
+  const env = { ...process.env, LANG: 'C' };
+  if (device && String(device).trim()) env.LIBNFC_DEFAULT_DEVICE = String(device).trim();
+  try {
+    const r = spawnSync(tool, [], { encoding: 'utf8', timeout: 15000, env });
+    const out = (r.stdout || '') + (r.stderr || '');
+    if (/Mifare Classic Mini/i.test(out)) return 5;
+    if (/4k/i.test(out)) return 40;
+    if (/2k/i.test(out)) return 32;
+    // SAK heuristic
+    const m = out.match(/SAK[^:]*:\s*([0-9a-fA-F]{2})/);
+    if (m) {
+      const sak = parseInt(m[1], 16);
+      if (sak === 0x18) return 40; // 4K
+      if (sak === 0x09) return 5;  // Mini
+    }
+  } catch (_) { /* ignore */ }
+  return 16;
+}
+
+ipcMain.handle('read-dump-file', (_e, file) => {
+  try {
+    const buf = fs.readFileSync(file);
+    return { ok: true, dumpHex: buf.toString('hex').toUpperCase(), size: buf.length };
+  } catch (err) {
+    return { error: 'No se pudo leer el volcado: ' + err.message };
+  }
+});
+
+ipcMain.handle('read-tag', (_e, opts) => {
+  if (child) return { error: 'Hay un proceso en curso; detenlo antes de leer la tarjeta.' };
+  const tool = findTool('nfc-mfclassic');
+  if (!tool) return { error: 'No se encontró nfc-mfclassic (instala el paquete libnfc-bin).' };
+
+  const device = opts && opts.device ? String(opts.device).trim() : '';
+  const recovered = (opts && opts.recovered) || {};
+  const sectors = detectSectors(device);
+  const { totalBytes } = cardLayout(sectors);
+
+  const tmp = app.getPath('temp');
+  const dumpPath = path.join(tmp, 'mfoc-map-dump.mfd');
+  const keysPath = path.join(tmp, 'mfoc-map-keys.mfd');
+
+  try {
+    fs.writeFileSync(keysPath, buildKeyfile(sectors, recovered));
+    // Seed the output with a zeroed buffer of the right size.
+    fs.writeFileSync(dumpPath, Buffer.alloc(totalBytes, 0x00));
+  } catch (err) {
+    return { error: 'No se pudo preparar la lectura: ' + err.message };
+  }
+
+  const env = { ...process.env, LANG: 'C' };
+  if (device) env.LIBNFC_DEFAULT_DEVICE = device;
+
+  const logs = [];
+  // Two tolerant passes (Key A then Key B); merge non-zero blocks.
+  const passes = [
+    ['r', 'A', 'u', dumpPath, keysPath, 'f'],
+    ['r', 'B', 'u', dumpPath, keysPath, 'f'],
+  ];
+  const merged = Buffer.alloc(totalBytes, 0x00);
+  let anyOk = false;
+
+  for (const args of passes) {
+    const passDump = path.join(tmp, `mfoc-map-pass-${args[1]}.mfd`);
+    try { fs.writeFileSync(passDump, Buffer.alloc(totalBytes, 0x00)); } catch (_) {}
+    const passArgs = ['r', args[1], 'u', passDump, keysPath, 'f'];
+    const r = spawnSync(tool, passArgs, { encoding: 'utf8', timeout: 60000, env });
+    const out = ((r.stdout || '') + (r.stderr || '')).trim();
+    if (out) logs.push(`$ nfc-mfclassic ${passArgs.join(' ')}`, out);
+    try {
+      const b = fs.readFileSync(passDump);
+      for (let i = 0; i < Math.min(b.length, totalBytes); i += 16) {
+        // copy a block if it carries data this pass and target still empty
+        let nonzero = false;
+        for (let j = 0; j < 16; j++) if (b[i + j] !== 0) { nonzero = true; break; }
+        let emptyTarget = true;
+        for (let j = 0; j < 16; j++) if (merged[i + j] !== 0) { emptyTarget = false; break; }
+        if (nonzero && emptyTarget) { b.copy(merged, i, i, i + 16); anyOk = true; }
+      }
+      fs.rmSync(passDump, { force: true });
+    } catch (_) { /* ignore */ }
+  }
+
+  try { fs.rmSync(keysPath, { force: true }); fs.rmSync(dumpPath, { force: true }); } catch (_) {}
+
+  if (!anyOk) {
+    return { error: 'No se pudo leer ningún sector (¿lector ocupado, sin tarjeta o claves desconocidas?).', log: logs.join('\n') };
+  }
+
+  // keysUsed = what we offered per sector (recovered or default FF).
+  const keysUsed = {};
+  const { trailers } = cardLayout(sectors);
+  for (const t of trailers) {
+    const rec = recovered[t.sector] || {};
+    keysUsed[t.sector] = { A: (rec.A || 'ffffffffffff').toUpperCase(), B: (rec.B || 'ffffffffffff').toUpperCase() };
+  }
+
+  return {
+    ok: true,
+    dumpHex: merged.toString('hex').toUpperCase(),
+    size: totalBytes,
+    sectors,
+    keysUsed,
+    log: logs.join('\n'),
+  };
+});

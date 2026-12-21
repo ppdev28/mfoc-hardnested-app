@@ -66,7 +66,7 @@
           </label>
           <label class="field">
             <span>Dispositivo NFC (libnfc)</span>
-            <input id="device" type="text" placeholder="(auto) · pn532_uart:/tmp/nfc-pn532" spellcheck="false" />
+            <input id="device" type="text" placeholder="(auto) · pn532_uart:/dev/ttyUSB0" spellcheck="false" />
           </label>
           <label class="field file-field">
             <span>Volcado de salida (-O)</span>
@@ -84,13 +84,19 @@
       </div>
     </section>
 
-    <!-- Known-keys dictionary (MCT style) -->
-    <section class="panel" id="dictPanel">
-      <div class="panel-head" data-toggle="dict">
-        <h2>Claves conocidas <span class="badge" id="dictBadge">0</span></h2>
-        <span class="chev" id="chevDict">▾</span>
+    <!-- Tabs: Claves conocidas / Mapa de la tarjeta -->
+    <section class="panel tabs-panel">
+      <div class="tabbar" role="tablist">
+        <button class="tab active" id="tabBtnKeys" data-tab="claves" role="tab" aria-selected="true">
+          <span class="ico">🔑</span> Claves conocidas <span class="badge" id="dictBadge">0</span>
+        </button>
+        <button class="tab" id="tabBtnMap" data-tab="mapa" role="tab" aria-selected="false">
+          <span class="ico">🗺️</span> Mapa de la tarjeta
+        </button>
       </div>
-      <div class="panel-body" id="dictBody">
+
+      <!-- Tab: Claves conocidas -->
+      <div class="tab-content active" id="tab-claves" role="tabpanel">
         <p class="panel-desc">
           Diccionario de claves tipo <strong>Mifare Classic Tool</strong>. Recorre la
           tarjeta probando estas claves y recupera las Key&nbsp;A/B de cada sector. Una
@@ -106,6 +112,32 @@
           <button id="btnDictReset" class="mini">Restablecer</button>
           <span class="dict-source" id="dictSource"></span>
         </div>
+
+        <div class="keys-grid-wrap" id="keysPanel" hidden>
+          <h3 class="subhead">Claves recuperadas <span class="badge" id="keysBadge">0</span></h3>
+          <div class="keys-grid" id="keysGrid"></div>
+        </div>
+      </div>
+
+      <!-- Tab: Mapa de la tarjeta -->
+      <div class="tab-content" id="tab-mapa" role="tabpanel" hidden>
+        <div class="map-toolbar">
+          <button id="btnReadTag" class="btn btn-check">
+            <span class="ico">🗺️</span><span>Leer tarjeta</span>
+          </button>
+          <span class="map-hint">Lee la tarjeta con las claves conocidas/recuperadas y mapea sus bloques (estilo <strong>Read Tag</strong> de MCT).</span>
+        </div>
+        <div class="map-legend">
+          <span class="lg lg-uid">UID / fabricante</span>
+          <span class="lg lg-vblock">Value Block</span>
+          <span class="lg lg-keya">Key A</span>
+          <span class="lg lg-ac">Access Bits</span>
+          <span class="lg lg-keyb">Key B</span>
+          <span class="lg lg-unread">Sin leer</span>
+        </div>
+        <div class="map" id="cardMap">
+          <p class="map-empty">Pulsa «Leer tarjeta» para mapear los sectores de la tarjeta.</p>
+        </div>
       </div>
     </section>
 
@@ -116,17 +148,6 @@
         <span id="progressMeta"></span>
       </div>
       <div class="progress-bar"><div class="progress-fill" id="progressFill"></div></div>
-    </section>
-
-    <!-- Recovered keys -->
-    <section class="panel" id="keysPanel" hidden>
-      <div class="panel-head" data-toggle="keys">
-        <h2>Claves recuperadas <span class="badge" id="keysBadge">0</span></h2>
-        <span class="chev" id="chevKeys">▾</span>
-      </div>
-      <div class="panel-body" id="keysBody">
-        <div class="keys-grid" id="keysGrid"></div>
-      </div>
     </section>
 
     <!-- Terminal -->

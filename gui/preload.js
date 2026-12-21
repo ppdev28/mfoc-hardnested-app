@@ -14,6 +14,8 @@ contextBridge.exposeInMainWorld('mfoc', {
   saveLog: (text) => ipcRenderer.invoke('save-log', text),
   runAttack: (opts) => ipcRenderer.invoke('run-attack', opts),
   stopAttack: () => ipcRenderer.invoke('stop-attack'),
+  readTag: (opts) => ipcRenderer.invoke('read-tag', opts),
+  readDumpFile: (file) => ipcRenderer.invoke('read-dump-file', file),
   onOutput: (cb) => {
     const h = (_e, payload) => cb(payload);
     ipcRenderer.on('cli-output', h);

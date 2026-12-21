@@ -199,6 +199,8 @@ function setRunning(on) {
   el.btnStop.disabled = !on;
   el.btnKeys.disabled = on;
   el.btnKeyCheck.disabled = on;
+  const btnReadTag = document.getElementById('btnReadTag');
+  if (btnReadTag) btnReadTag.disabled = on;
   [el.extraKey, el.probes, el.tolerance, el.device, el.skipDefault, el.force, el.lowMemory,
     el.btnPickOutput, el.btnClearKeys, el.dictText, el.btnDictImport,
     el.btnDictSave, el.btnDictReset].forEach((n) => { n.disabled = on; });
@@ -428,4 +430,169 @@ window.mfoc.onExit(({ code, signal, output }) => {
     el.btnRun.disabled = true;
     termLine('[error] No se encontró mfoc-hardnested. Compílalo o instálalo.', 'err');
   }
+})();
+
+// ===========================================================================
+// Tabs + Card map (MCT-style "Read Tag")
+// ===========================================================================
+(function setupTabsAndMap() {
+  const tabs = Array.from(document.querySelectorAll('.tab'));
+  const panels = {
+    claves: document.getElementById('tab-claves'),
+    mapa: document.getElementById('tab-mapa'),
+  };
+  function activate(name) {
+    tabs.forEach((t) => {
+      const on = t.dataset.tab === name;
+      t.classList.toggle('active', on);
+      t.setAttribute('aria-selected', on ? 'true' : 'false');
+    });
+    for (const k in panels) {
+      if (!panels[k]) continue;
+      const on = k === name;
+      panels[k].classList.toggle('active', on);
+      panels[k].hidden = !on;
+    }
+  }
+  tabs.forEach((t) => t.addEventListener('click', () => activate(t.dataset.tab)));
+
+  const cardMap = document.getElementById('cardMap');
+  const btnReadTag = document.getElementById('btnReadTag');
+
+  // ---- Block classification -------------------------------------------------
+  function bytesOf(hex, blockIdx) {
+    const s = hex.slice(blockIdx * 32, blockIdx * 32 + 32);
+    const out = [];
+    for (let i = 0; i < s.length; i += 2) out.push(parseInt(s.slice(i, i + 2), 16));
+    return out;
+  }
+  function allZero(b) { return b.every((x) => x === 0); }
+
+  // MIFARE value-block format: bytes 0..3 = v, 4..7 = ~v, 8..11 = v,
+  // 12 = adr, 13 = ~adr, 14 = adr, 15 = ~adr.
+  function isValueBlock(b) {
+    if (b.length !== 16) return false;
+    for (let i = 0; i < 4; i++) {
+      if (b[i] !== (b[4 + i] ^ 0xff)) return false;
+      if (b[i] !== b[8 + i]) return false;
+    }
+    if (b[12] !== b[14]) return false;
+    if (b[13] !== b[15]) return false;
+    if (b[12] !== (b[13] ^ 0xff)) return false;
+    if (allZero(b)) return false;
+    return true;
+  }
+
+  function layout(sectorsBytes) {
+    // returns array of sectors: { sector, blocks: [globalBlockIdx...] }
+    const is4k = sectorsBytes > 1024;
+    const totalSectors = is4k ? 40 : (sectorsBytes >= 1024 ? 16 : Math.floor(sectorsBytes / 64));
+    const sectors = [];
+    let block = 0;
+    for (let s = 0; s < totalSectors; s++) {
+      const n = s < 32 ? 4 : 16;
+      const blocks = [];
+      for (let i = 0; i < n; i++) blocks.push(block + i);
+      sectors.push({ sector: s, blocks });
+      block += n;
+    }
+    return sectors;
+  }
+
+  function hex2(n) { return n.toString(16).padStart(2, '0').toUpperCase(); }
+  function blockHex(b) { return b.map(hex2).join(''); }
+
+  function esc(s) { return s.replace(/&/g, '&amp;').replace(/</g, '&lt;'); }
+
+  function renderMap(dumpHex, keysUsed) {
+    keysUsed = keysUsed || {};
+    if (!dumpHex) { cardMap.innerHTML = '<p class="map-empty">Sin datos.</p>'; return; }
+    const sizeBytes = dumpHex.length / 2;
+    const secs = layout(sizeBytes);
+    const frag = document.createDocumentFragment();
+
+    for (const sec of secs) {
+      const trailerIdx = sec.blocks[sec.blocks.length - 1];
+      const trailer = bytesOf(dumpHex, trailerIdx);
+      const sectorBytes = sec.blocks.reduce((acc, bi) => acc.concat(bytesOf(dumpHex, bi)), []);
+      const unread = allZero(sectorBytes);
+
+      const secEl = document.createElement('div');
+      secEl.className = 'map-sector' + (unread ? ' unread' : '');
+      const head = document.createElement('div');
+      head.className = 'map-sector-head';
+      head.textContent = `Sector ${sec.sector}` + (unread ? '  ·  sin leer' : '');
+      secEl.appendChild(head);
+
+      const body = document.createElement('div');
+      body.className = 'map-blocks';
+
+      sec.blocks.forEach((bi, pos) => {
+        const b = bytesOf(dumpHex, bi);
+        const isTrailer = pos === sec.blocks.length - 1;
+        const isManu = sec.sector === 0 && pos === 0;
+        const row = document.createElement('div');
+        row.className = 'map-row';
+
+        if (isTrailer) {
+          // Key A (0..5) | Access bits (6..9) | Key B (10..15)
+          const used = keysUsed[sec.sector] || {};
+          const dumpKeyA = blockHex(b.slice(0, 6));
+          const dumpKeyB = blockHex(b.slice(10, 16));
+          const keyA = (dumpKeyA === '000000000000' && used.A) ? used.A : dumpKeyA;
+          const keyB = (dumpKeyB === '000000000000' && used.B) ? used.B : dumpKeyB;
+          const ac = blockHex(b.slice(6, 10));
+          row.innerHTML =
+            `<span class="hx keya">${esc(keyA)}</span>` +
+            `<span class="hx ac">${esc(ac)}</span>` +
+            `<span class="hx keyb">${esc(keyB)}</span>`;
+          row.classList.add('trailer');
+        } else if (isManu) {
+          row.innerHTML = `<span class="hx uid">${esc(blockHex(b))}</span>`;
+        } else if (isValueBlock(b)) {
+          row.innerHTML = `<span class="hx vblock">${esc(blockHex(b))}</span>`;
+        } else {
+          row.innerHTML = `<span class="hx">${esc(blockHex(b))}</span>`;
+        }
+        body.appendChild(row);
+      });
+
+      secEl.appendChild(body);
+      frag.appendChild(secEl);
+    }
+
+    cardMap.innerHTML = '';
+    cardMap.appendChild(frag);
+  }
+
+  async function readTag() {
+    if (running) { termLine('[warn] Hay un proceso en curso.', 'warn'); return; }
+    activate('mapa');
+    cardMap.innerHTML = '<p class="map-empty">Leyendo tarjeta…</p>';
+    termLine('[sistema] Leyendo tarjeta para el mapa (nfc-mfclassic)…', 'sys');
+    const res = await window.mfoc.readTag({ device: el.device.value, recovered: keyMap, sectors: totalSectors });
+    if (res && res.log) res.log.split('\n').forEach((l) => l && termLine(l));
+    if (!res || res.error) {
+      const msg = (res && res.error) || 'Error desconocido.';
+      termLine('[error] ' + msg, 'err');
+      cardMap.innerHTML = '<p class="map-empty err">' + esc(msg) + '</p>';
+      return;
+    }
+    renderMap(res.dumpHex, res.keysUsed);
+    termLine('[sistema] Mapa generado.', 'ok');
+  }
+
+  if (btnReadTag) btnReadTag.addEventListener('click', readTag);
+
+  // Auto-load the map from the produced .mfd after a successful attack/check.
+  window.mfoc.onExit(async ({ code, output }) => {
+    if (code === 0 && output) {
+      try {
+        const r = await window.mfoc.readDumpFile(output);
+        if (r && r.ok && r.dumpHex && /[1-9A-F]/.test(r.dumpHex)) {
+          renderMap(r.dumpHex, keyMap);
+        }
+      } catch (_) { /* ignore */ }
+    }
+  });
 })();
