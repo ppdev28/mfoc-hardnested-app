@@ -423,7 +423,12 @@ ipcMain.handle('read-tag', (_e, opts) => {
 
   const device = opts && opts.device ? String(opts.device).trim() : '';
   const recovered = (opts && opts.recovered) || {};
-  const sectors = detectSectors(device);
+  // Prefer the sector count already known by the UI; only probe the reader
+  // (an extra open that can leave the UART "already claimed") when unknown.
+  const hinted = opts && Number(opts.sectors);
+  const sectors = (hinted === 5 || hinted === 16 || hinted === 32 || hinted === 40)
+    ? hinted
+    : detectSectors(device);
   const { totalBytes } = cardLayout(sectors);
 
   const tmp = app.getPath('temp');
@@ -474,7 +479,22 @@ ipcMain.handle('read-tag', (_e, opts) => {
   try { fs.rmSync(keysPath, { force: true }); fs.rmSync(dumpPath, { force: true }); } catch (_) {}
 
   if (!anyOk) {
-    return { error: 'No se pudo leer ningún sector (¿lector ocupado, sin tarjeta o claves desconocidas?).', log: logs.join('\n') };
+    const joined = logs.join('\n');
+    const recoveredCount = Object.keys(recovered || {}).length;
+    let error;
+    if (/already claimed|Error opening NFC reader|Unable to open NFC device/i.test(joined)) {
+      error = 'El lector está ocupado o no se pudo abrir. Cierra otros procesos que usen el PN532 (o reconéctalo) y vuelve a intentarlo.';
+    } else if (/No NFC device found|Unable to connect/i.test(joined)) {
+      error = 'No se detectó ningún lector NFC. Comprueba la conexión del PN532 y la configuración de libnfc.';
+    } else if (recoveredCount === 0) {
+      error = 'No hay claves conocidas para esta tarjeta: «Leer tarjeta» solo prueba las claves ya recuperadas y la clave por defecto (FFFFFFFFFFFF). '
+        + 'Esta tarjeta usa claves no estándar en todos los sectores. Ejecuta primero «Chequear claves conocidas» para recuperarlas con el diccionario; '
+        + 'si el diccionario tampoco las encuentra, añade las claves correctas en Ajustes → Claves conocidas y vuelve a leer.';
+    } else {
+      error = 'No se pudo autenticar ningún sector con las claves conocidas. Las claves recuperadas pueden no corresponder a esta tarjeta; '
+        + 'ejecuta «Chequear claves conocidas» sobre la tarjeta actual.';
+    }
+    return { error, log: joined };
   }
 
   // keysUsed = what we offered per sector (recovered or default FF).
