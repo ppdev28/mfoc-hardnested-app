@@ -1,0 +1,3 @@
+bench_cpu
+bench_cuda
+*.o
