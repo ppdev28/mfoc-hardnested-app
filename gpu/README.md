@@ -36,6 +36,31 @@ Reusa el **mismo núcleo y los mismos datos de prueba** (`src/bf_bench_data.h`) 
 ataque real, así que sirve de **oráculo de corrección** y de medida homogénea para
 comparar con la GPU. No necesita tarjeta, GPU ni toolkit.
 
+## Resultados del prototipo (medidos en esta máquina)
+
+GPU **GTX 1050 Mobile** (640 cores, CC 6.1) vs CPU **i5-8300H** (8 hilos, AVX2):
+
+| Motor | Throughput | Notas |
+|-------|-----------|-------|
+| CPU (núcleo del repo, AVX2, 8 hilos) | **~1636 M claves/s** (2^30.6) | caché + early-abort |
+| GPU CUDA (este prototipo, sin optimizar) | **~276 M claves/s** (2^28.0) | 564k hilos, sm_61 |
+
+- **Corrección: validada bit a bit.** El checksum del keystream coincide entre CPU y
+  GPU (`e92a03a45fd7320d`), así que el port del Crypto-1 bit-sliced es correcto.
+- **En esta GPU el prototipo va ~6× más lento que la CPU.** Causa principal: cada hilo
+  mantiene una ventana de estado de 576 B (`u64 S[72]`) con indexado dinámico → se
+  derrama a *local memory* (DRAM), que mata el rendimiento en Pascal. Además no usa
+  la caché `common_bits` ni memoria compartida, y la GTX 1050 Mobile es modesta.
+
+### Conclusión honesta
+Para este workload (ya muy optimizado en CPU con AVX2 + 8 hilos), **una GTX 1050
+Mobile no compensa**. El port es correcto y escalaría con una GPU grande (RTX 30xx/40xx,
+~6–15× más cores y mejor memoria), donde probablemente superaría a la CPU. Optimizaciones
+posibles (estado en registros en vez de local memory, caché `common_bits`, tablas en
+shared memory) podrían dar 2–4× → ~0,5–1,1 G/s, pero quedarían rozando o por debajo del
+baseline CPU en **esta** tarjeta. Por eso medimos un prototipo antes de integrar: aquí,
+el CPU sigue siendo la mejor herramienta.
+
 ## Estado y próximos pasos
 
 | Pieza | Estado |
