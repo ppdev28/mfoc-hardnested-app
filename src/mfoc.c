@@ -408,7 +408,7 @@ int main(int argc, char *const argv[])
           mc = MC_AUTH_A;
           int res;
           if ((res = nfc_initiator_mifare_cmd(r.pdi, mc, block, &mp)) < 0) {
-            if (res != NFC_EMFCAUTHFAIL) {
+            if (res != NFC_EMFCAUTHFAIL && res != NFC_ERFTRANS && res != NFC_EINVARG && res != NFC_ETIMEOUT) {
               nfc_perror(r.pdi, "nfc_initiator_mifare_cmd");
               goto error;
             }
@@ -440,7 +440,7 @@ int main(int argc, char *const argv[])
                   bk->brokenKeys[bk->size - 1] = bytes_to_num(mtmp.mpa.abtKey, sizeof(mtmp.mpa.abtKey));
                 }
               } else {
-                  if (res != NFC_ERFTRANS) {
+                  if (res != NFC_ERFTRANS && res != NFC_EMFCAUTHFAIL && res != NFC_EINVARG && res != NFC_ETIMEOUT) {
                     nfc_perror(r.pdi, "nfc_initiator_mifare_cmd");
                     goto error;
                   }
@@ -454,7 +454,7 @@ int main(int argc, char *const argv[])
           mc = MC_AUTH_B;
           int res;
           if ((res = nfc_initiator_mifare_cmd(r.pdi, mc, block, &mp)) < 0) {
-            if (res != NFC_EMFCAUTHFAIL) {
+            if (res != NFC_EMFCAUTHFAIL && res != NFC_ERFTRANS && res != NFC_EINVARG && res != NFC_ETIMEOUT) {
               nfc_perror(r.pdi, "nfc_initiator_mifare_cmd");
               goto error;
             }
@@ -528,7 +528,7 @@ int main(int argc, char *const argv[])
           mc = dumpKeysA ? MC_AUTH_A : MC_AUTH_B;
           int res;
           if ((res = nfc_initiator_mifare_cmd(r.pdi, mc, t.sectors[j].trailer, &mp)) < 0) {
-            if (res != NFC_EMFCAUTHFAIL) {
+            if (res != NFC_EMFCAUTHFAIL && res != NFC_ERFTRANS && res != NFC_EINVARG && res != NFC_ETIMEOUT) {
               nfc_perror(r.pdi, "nfc_initiator_mifare_cmd");
               goto error;
             }
@@ -558,7 +558,7 @@ int main(int argc, char *const argv[])
                     bk->brokenKeys[bk->size - 1] = bytes_to_num(mtmp.mpa.abtKey, sizeof(mtmp.mpa.abtKey));
                   }
                 } else {
-                    if (res != NFC_ERFTRANS) {
+                    if (res != NFC_ERFTRANS && res != NFC_EMFCAUTHFAIL && res != NFC_EINVARG && res != NFC_ETIMEOUT) {
                       nfc_perror(r.pdi, "nfc_initiator_mifare_cmd");
                       goto error;
                     }
@@ -632,7 +632,7 @@ int main(int argc, char *const argv[])
                   mc = dumpKeysA ? MC_AUTH_A : MC_AUTH_B;
                   int res;
                   if ((res = nfc_initiator_mifare_cmd(r.pdi, mc, t.sectors[j].trailer, &mp)) < 0) {
-                    if (res != NFC_EMFCAUTHFAIL) {
+                    if (res != NFC_EMFCAUTHFAIL && res != NFC_ERFTRANS && res != NFC_EINVARG && res != NFC_ETIMEOUT) {
                       nfc_perror(r.pdi, "nfc_initiator_mifare_cmd");
                       goto error;
                     }
@@ -671,7 +671,7 @@ int main(int argc, char *const argv[])
                           bk->brokenKeys[bk->size - 1] = bytes_to_num(mtmp.mpa.abtKey, sizeof(mtmp.mpa.abtKey));
                         }
                       } else {
-                          if (res != NFC_ERFTRANS) {
+                          if (res != NFC_ERFTRANS && res != NFC_EMFCAUTHFAIL && res != NFC_EINVARG && res != NFC_ETIMEOUT) {
                             nfc_perror(r.pdi, "nfc_initiator_mifare_cmd");
                             goto error;
                           }
@@ -721,7 +721,7 @@ int main(int argc, char *const argv[])
       memcpy(mp.mpa.abtKey, t.sectors[i].KeyA, sizeof(t.sectors[i].KeyA));
       int res;
       if ((res = nfc_initiator_mifare_cmd(r.pdi, MC_AUTH_A, block, &mp)) < 0) {
-        if (res != NFC_EMFCAUTHFAIL) {
+        if (res != NFC_EMFCAUTHFAIL && res != NFC_ERFTRANS && res != NFC_EINVARG && res != NFC_ETIMEOUT) {
           nfc_perror(r.pdi, "nfc_initiator_mifare_cmd");
           goto error;
         }
@@ -736,7 +736,7 @@ int main(int argc, char *const argv[])
           failure = false;
         } else {
           // Error, now try read() with B key
-          if (res != NFC_ERFTRANS) {
+          if (res != NFC_ERFTRANS && res != NFC_EMFCAUTHFAIL && res != NFC_EINVARG && res != NFC_ETIMEOUT) {
             nfc_perror(r.pdi, "nfc_initiator_mifare_cmd");
             goto error;
           }
@@ -744,7 +744,7 @@ int main(int argc, char *const argv[])
           mf_anticollision(t, r);
           memcpy(mp.mpa.abtKey, t.sectors[i].KeyB, sizeof(t.sectors[i].KeyB));
           if ((res = nfc_initiator_mifare_cmd(r.pdi, MC_AUTH_B, block, &mp)) < 0) {
-            if (res != NFC_EMFCAUTHFAIL) {
+            if (res != NFC_EMFCAUTHFAIL && res != NFC_ERFTRANS && res != NFC_EINVARG && res != NFC_ETIMEOUT) {
               nfc_perror(r.pdi, "nfc_initiator_mifare_cmd");
               goto error;
             }
@@ -758,7 +758,7 @@ int main(int argc, char *const argv[])
               mf_select_tag(r.pdi, &(t.nt));
               failure = false;
             } else {
-              if (res != NFC_ERFTRANS) {
+              if (res != NFC_ERFTRANS && res != NFC_EMFCAUTHFAIL && res != NFC_EINVARG && res != NFC_ETIMEOUT) {
                 nfc_perror(r.pdi, "nfc_initiator_mifare_cmd");
                 goto error;
               }
